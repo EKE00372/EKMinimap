@@ -88,6 +88,7 @@ local function setMinimap()
 	Minimap:SetQuestBlobRingScalar(0)
 	if MinimapCluster.BorderTop then MinimapCluster.BorderTop:Hide() end
 	MinimapCluster.ZoneTextButton:Hide()
+	MinimapCluster.ZoneTextButton:HookScript("OnShow", function(self) self:Hide() end)
 
 	-- Keep the housing static overlay available while hiding Blizzard's round border.
 	if MinimapBackdrop and MinimapBackdrop.StaticOverlayTexture then
@@ -132,11 +133,21 @@ local function setMinimap()
 	if G.IsForever then
 		MailFrame:SetSize(20, 15)
 		MailFrame.MailIcon:SetAtlas("ui-hud-minimap-mail-up", true)
+	end
 
-		-- 保留原生顯示狀態，供角色圖示判斷活動入口是否可用。
-		local button = MinimapBackdrop.ExternalEventURLButton
+	-- 保留原生顯示狀態，供選單判斷活動入口是否可用。
+	local button = MinimapBackdrop.ExternalEventURLButton
+	if button then
 		button:SetAlpha(0)
 		button:EnableMouse(false)
+		if button.UpdateMinimapInset and C_Minimap.ClearMinimapInsetInfo then
+			-- 隱藏活動圖示後，也清除原生為它保留的地圖凹口。
+			local function clearInset()
+				C_Minimap.ClearMinimapInsetInfo("ExternalEventURLMinimapButton")
+			end
+			hooksecurefunc(button, "UpdateMinimapInset", clearInset)
+			clearInset()
+		end
 	end
 
 	-- Tracking menu / 追蹤選單
@@ -187,6 +198,7 @@ local function QueueStatus()
 	hooksecurefunc(QueueStatusFrame, "Update", hookAnchor)
 	-- 編輯模式重排不一定更新佇列內容，需在原生定位完成後恢復錨點。
 	hooksecurefunc(QueueStatusFrame, "UpdatePosition", hookAnchor)
+	QueueStatusButton:HookScript("OnEnter", hookAnchor)
 
 	hookAnchor()
 end
@@ -214,15 +226,17 @@ local Stat = CreateFrame("Button", "EKMinimapTooltipButton", Minimap)
 	AddonCompartmentFrame:SetAlpha(0)
 	AddonCompartmentFrame:EnableMouse(false)
 
--- 角色圖示左鍵：Forever 活動網址／Retail 資料片。
-local function canOpenLandingPage()
-	if G.IsForever then return MinimapBackdrop.ExternalEventURLButton:IsShown() end
-	if not GameRulesUtil.ShouldShowExpansionLandingPageButton() then return false end
-	if ExpansionLandingPageMinimapButton:IsExpansionOverlayMode() then return true end
-	if not ExpansionLandingPageMinimapButton:IsInGarrisonMode() then return false end
+-- 角色圖示左鍵沿用 Retail 的資料片／要塞入口。
+local function getLandingPageButton()
+	if G.IsForever or not GameRulesUtil.ShouldShowExpansionLandingPageButton() then return end
 
-	local garrisonType = C_Garrison.GetLandingPageGarrisonType()
-	return garrisonType ~= 0 and C_Garrison.IsLandingPageMinimapButtonVisible(garrisonType)
+	local landing = ExpansionLandingPageMinimapButton
+	if not landing:IsExpansionOverlayMode() then
+		if not landing:IsInGarrisonMode() then return end
+		local garrisonType = C_Garrison.GetLandingPageGarrisonType()
+		if garrisonType == 0 or not C_Garrison.IsLandingPageMinimapButtonVisible(garrisonType) then return end
+	end
+	return landing, landing.title
 end
 
 local function createGarrisonTooltip(self)
@@ -337,7 +351,7 @@ local function createGarrisonTooltip(self)
 		end
 	end
 	
-	local landingTitle = canOpenLandingPage() and (G.IsForever and GAMEMENU_EXTERNALEVENT or ExpansionLandingPageMinimapButton.title)
+	local _, landingTitle = getLandingPageButton()
 	GameTooltip:AddLine(" ")
 	if landingTitle then
 		GameTooltip:AddDoubleLine(" ", "|TInterface\\TUTORIALFRAME\\UI-TUTORIAL-FRAME:13:11:0:-1:512:512:12:66:230:307|t "..landingTitle, 1,1,1,1,1,1)
@@ -521,13 +535,10 @@ end
 				button.menu:ClearAllPoints()
 				button.menu:SetPoint("TOP", self, "BOTTOM", findAnchor("MinimapAnchor") and (Minimap:GetWidth() * .5) or -(Minimap:GetWidth() * .5), -3)
 			end
-		elseif button == "LeftButton" and canOpenLandingPage() then
-			if F.CombatError() then return end
-			if G.IsForever then
-				MinimapBackdrop.ExternalEventURLButton:OnClick()
-			else
-				ExpansionLandingPageMinimapButton:Click()
-			end
+		elseif button == "LeftButton" then
+			local landing = getLandingPageButton()
+			if not landing or F.CombatError() then return end
+			landing:Click()
 		end
 	end)
 	

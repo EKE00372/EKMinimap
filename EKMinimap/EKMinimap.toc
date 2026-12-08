@@ -1,9 +1,8 @@
-## Interface: 120100, 120105, 120107, 16001
+## Interface: 120107, 16001
 ## Title: |cff00ffffEK|rMinimap
-## Version: R5.4
+## Version: R5.5
 ## Author: EK
 ## Notes: A square minimap.
-## IconTexture: "Interface\\Buttons\\WHITE8x8"
 ## SavedVariables: EKMinimapDB
 ## X-Credits: Ooglogput, Chiril, ape47, sakaras, Siweia, Paopao, HopeASD
 

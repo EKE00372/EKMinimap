@@ -167,6 +167,15 @@ local function GenerateMenu(_, rootDescription)
 	-- 其他
 	CreateMenuTitle(rootDescription, OTHER, true)
 
+	-- 活動網址由原生按鈕維護可用性及點擊後刷新。
+	local activity = MinimapBackdrop.ExternalEventURLButton
+	if activity and activity:IsShown() then
+		CreateIconButton(rootDescription, GAMEMENU_EXTERNALEVENT, "Interface\\Icons\\Spell_nature_timestop", function()
+			if not activity:IsShown() or F.CombatError() then return end
+			activity:OnClick()
+		end)
+	end
+
 	-- Retail 要塞報告
 	if hasMissionTable(GARRISON_TYPE_DRAENOR) then
 		CreateIconButton(rootDescription, GARRISON_LANDING_PAGE_TITLE, "Interface\\HELPFRAME\\OpenTicketIcon", function()
